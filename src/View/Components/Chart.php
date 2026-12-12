@@ -20,11 +20,30 @@ class Chart extends Component
     {
         return <<<'HTML'
                 <div
-                    wire:key="{{ $uuid }}-{{ rand() }}"
+                    wire:key="{{ $uuid }}"
                     x-data="{
                         settings: @entangle($attributes->wire('model')),
-                        init(){
-                            new Chart($refs.chart, this.settings);
+                        init() {
+                            // Give Chart.js a copy of the config: it mutates
+                            // the object it receives, and those mutations must
+                            // not leak back into the entangled Livewire property.
+                            new Chart($refs.chart, structuredClone(Alpine.raw(this.settings)));
+
+                            this.$watch('settings', (value) => {
+                                const chart = Chart.getChart($refs.chart);
+
+                                if (! chart) {
+                                    return;
+                                }
+
+                                const config = structuredClone(Alpine.raw(value));
+                                chart.data = config.data;
+                                chart.options = config.options ?? {};
+                                chart.update();
+                            });
+                        },
+                        destroy() {
+                            Chart.getChart(this.$refs.chart)?.destroy();
                         }
                     }"
 
